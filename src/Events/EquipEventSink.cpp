@@ -23,7 +23,7 @@ namespace Events {
         if (holder) {
             holder->AddEventSink<RE::TESEquipEvent>(this);
             _registered = true;
-            logger::info("OFootBlock TESEquipEvent listener registered");
+            logger::info("SFootRestrictor TESEquipEvent listener registered");
         }
     }
 
@@ -36,8 +36,8 @@ namespace Events {
 
         auto acu = Utils::ActorUtils::ActorCheckUtils::GetSingleton();
 
-        // Only handle OStim scene characters
-        if (!acu->IsOStimActors(actor)) return RE::BSEventNotifyControl::kContinue;
+        // Only handle scene characters
+        if (!acu->IsSceneActor(actor->GetFormID())) return RE::BSEventNotifyControl::kContinue;
 
         // -------------------------------------
         // 🎯 Important: Determine if the item in the event is a high heel.
@@ -52,10 +52,9 @@ namespace Events {
         // It is now safe to make a judgment. equip / unequip
         // -------------------------------------
         acu->SetHeelsForActor(actor, ev->equipped);
-        logger::info("Actor {} unequipped heels", actor->GetName());
+        logger::info("Actor {} {} heels", actor->GetName(), ev->equipped ? "equipped" : "unequipped");
 
         return RE::BSEventNotifyControl::kContinue;
     }
 
 }
-

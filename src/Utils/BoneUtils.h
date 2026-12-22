@@ -1,16 +1,24 @@
 #pragma once
 
-#include <optional>
+#include <cstdint>
 #include <shared_mutex>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "RE/A/Actor.h"
 #include "RE/N/NiNode.h"
 
 namespace Utils::BoneUtils {
-    // Store original bone transforms for foot bones
+    struct BoneTransform {
+        RE::NiPoint3 position{};
+        RE::NiMatrix3 rotation{};
+        float scale{1.0f};
+    };
+
+    // Store original bone transforms per actor so concurrent scenes stay independent.
     class BoneTransformManager {
     public:
         static BoneTransformManager* GetSingleton() {
@@ -18,25 +26,19 @@ namespace Utils::BoneUtils {
             return &singleton;
         }
 
-        void CaptureFootBones(RE::Actor* a_player);
-        void RestoreFootBones(RE::Actor* a_player);
-        void RestoreNPCFootBones(RE::NiAVObject* a_Node);
-        bool HasCapturedBones() const { return m_hasCapturedBones; }
-        void MarkFootBones(RE::Actor* a_player);
+        bool CaptureFootBones(RE::Actor* a_actor);
+        void RestoreFootBones(RE::Actor* a_actor);
+        void MarkFootBones(RE::Actor* a_actor);
+        void ReleaseActor(RE::FormID formID);
+        bool HasCapturedBones(RE::FormID formID) const;
         std::vector<std::string> GetFootBoneNames() const { return m_footBoneNames; }
         void Clear();
 
     private:
         BoneTransformManager() = default;
 
-        struct BoneTransform {
-            RE::NiPoint3 position;
-            RE::NiMatrix3 rotation;
-            float scale;
-        };
-
-        std::unordered_map<std::string, BoneTransform> m_footBoneTransforms;
-        bool m_hasCapturedBones = false;
+        mutable std::shared_mutex m_mutex;
+        std::unordered_map<RE::FormID, std::unordered_map<std::string, BoneTransform>> m_actorBones;
 
         // Foot bone names (commonly used in Skyrim skeletons)
         const std::vector<std::string> m_footBoneNames = {"NPC L Foot [Lft ]", "NPC R Foot [Rft ]", "NPC L Toe0 [LToe]",
@@ -45,33 +47,36 @@ namespace Utils::BoneUtils {
 
     class BoneCache {
     public:
-        // Get singleton
         static BoneCache* GetSingleton() {
             static BoneCache singleton;
             return &singleton;
         }
 
-        // Disable copy and assignment (singleton pattern)
         BoneCache(const BoneCache&) = delete;
         void operator=(const BoneCache&) = delete;
 
-        // Default constructor
         BoneCache() = default;
 
-        // Register bone
-        void RegisterBone(RE::NiAVObject* a_node);
+        // Register a bone node and the rotation that should be restored on it.
+        void RegisterBone(RE::NiAVObject* a_node, const RE::NiMatrix3& a_rotation, RE::FormID a_owner);
 
-        // Check whether node is target bone (fast lookup)
-        bool IsTarget(RE::NiAVObject* a_node);
+        // Restore the node if it is one of the tracked target bones.
+        bool RestoreNode(RE::NiAVObject* a_node);
 
-        // Clear cache
+        // Drop all tracked bones belonging to one actor.
+        void RemoveActor(RE::FormID a_owner);
+
         void Clear();
 
         // Reset cache and re-enable capture
         void Reset();
+    private:
+        struct Entry {
+            RE::NiMatrix3 rotation{};
+            RE::FormID owner{0};
+        };
 
-        bool HasCached();
-        // Mark capture as complete / set ready
-        void SetReady();
+        mutable std::shared_mutex m_mutex;
+        std::unordered_map<std::uintptr_t, Entry> m_targetBones;
     };
 }  // namespace Utils::BoneUtils

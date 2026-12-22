@@ -1,5 +1,6 @@
 // SkeletonHook.h
 #pragma once
+#include <cstdint>
 #include <mutex>
 #include <unordered_set>
 
@@ -11,7 +12,7 @@ namespace Hook {
     public:
         static void Install();
         static void EnableHook();
-        static void SetOStimState(bool state);
+        static void SetActiveThreads(std::uint32_t count);
     private:
 
         static void UpdateAnimation(RE::Actor* a_this, float a_delta);

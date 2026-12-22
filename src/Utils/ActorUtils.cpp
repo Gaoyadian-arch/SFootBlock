@@ -1,7 +1,6 @@
 #include "Utils/ActorUtils.h"
 
 #include "RE/N/NiTransform.h"
-#include "Utils/BoneUtils.h"
 
 using namespace SKSE;
 using namespace SKSE::log;
@@ -35,7 +34,7 @@ namespace Utils::ActorUtils {
     }
 
     bool ActorCheckUtils::IsHeels(RE::FormID formid) {
-        // FormID → TESForm
+        // FormID -> TESForm
         auto form = RE::TESForm::LookupByID(formid);
         if (!form) {
             return false;
@@ -51,47 +50,44 @@ namespace Utils::ActorUtils {
         return armor->HasPartOf(RE::BIPED_MODEL::BipedObjectSlot::kFeet);
     }
 
-    void ActorCheckUtils::RegisterOStimActors(RE::Actor* actor) {
+    bool ActorCheckUtils::RegisterSceneActor(RE::Actor* actor) {
+        if (!actor) {
+            return false;
+        }
+
+        auto* actorBase = actor->GetActorBase();
+        if (!actorBase || !actorBase->IsFemale()) {
+            return false;
+        }
+
+        const bool hasHeels = IsEquippedHeels(actor);
+        const RE::FormID formID = actor->GetFormID();
+
+        std::unique_lock lk(_actor_mutex);
+        auto& data = _actorFrozenMap[formID];
+        ++data.activeThreads;
+        data.hasHeels = hasHeels;
+        return true;
+    }
+
+    bool ActorCheckUtils::IsSceneActor(RE::FormID formID) const {
+        std::shared_lock lk(_actor_mutex);
+        auto it = _actorFrozenMap.find(formID);
+        return it != _actorFrozenMap.end() && it->second.activeThreads > 0;
+    }
+
+    void ActorCheckUtils::SetHeelsForActor(RE::Actor* actor, bool equipped) {
         if (!actor) {
             return;
         }
 
-        auto actorbase = actor->GetActorBase();
-        if (!actorbase || !actorbase->IsFemale()) {
-            return;
+        const RE::FormID formID = actor->GetFormID();
+
+        std::unique_lock lk(_actor_mutex);
+        auto it = _actorFrozenMap.find(formID);
+        if (it != _actorFrozenMap.end()) {
+            it->second.hasHeels = equipped;
         }
-
-        const RE::FormID formID = actor->GetFormID();
-
-        auto& data = _actorFrozenMap[formID];
-
-        data.isOStimActor = true;
-        data.hasHeels = IsEquippedHeels(actor);
-    }
-
-    bool ActorCheckUtils::IsOStimActors(RE::Actor* actor) {
-        if (!actor) return false;
-
-        const RE::FormID formID = actor->GetFormID();
-
-        auto& data = _actorFrozenMap[formID];
-
-        return data.isOStimActor;
-    }
-
-    void ActorCheckUtils::SetHeelsForActor(RE::Actor* actor, bool equiped) {
-        if (!actor) {
-            return;
-        }
-
-        const RE::FormID formID = actor->GetFormID();
-
-        auto& data = _actorFrozenMap[formID];
-        // operator[] will:
-        // - If not present -> automatically create a default ActorData
-        // - If present -> return a reference
-
-        data.hasHeels = equiped;
     }
 
     bool ActorCheckUtils::ShouldFreeze(RE::FormID id) {
@@ -102,25 +98,31 @@ namespace Utils::ActorUtils {
         }
 
         const auto& data = it->second;
-        return data.hasHeels && data.isOStimActor;
+        return data.hasHeels && data.activeThreads > 0;
     }
 
-    void ActorCheckUtils::UnregisterOStimActor(RE::Actor* actor) {
-        if (!actor) return;
-
-        const RE::FormID id = actor->GetFormID();
-
+    std::uint32_t ActorCheckUtils::UnregisterSceneActor(RE::FormID formID) {
         std::unique_lock lk(_actor_mutex);
 
-        auto it = _actorFrozenMap.find(id);
-        if (it != _actorFrozenMap.end()) {
-            it->second.isOStimActor = false;
+        auto it = _actorFrozenMap.find(formID);
+        if (it == _actorFrozenMap.end()) {
+            return 0;
         }
+
+        if (it->second.activeThreads > 0) {
+            --it->second.activeThreads;
+        }
+
+        const auto remaining = it->second.activeThreads;
+        if (remaining == 0) {
+            _actorFrozenMap.erase(it);
+        }
+        return remaining;
     }
 
-    std::unordered_map<RE::FormID, Utils::ActorUtils::ActorData> ActorCheckUtils::GetOStimActorsFormID() const {
-        std::shared_lock lk(_actor_mutex);
-        return _actorFrozenMap;
+    void ActorCheckUtils::Clear() {
+        std::unique_lock lk(_actor_mutex);
+        _actorFrozenMap.clear();
     }
 
     RE::Actor* ActorCheckUtils::GetActorFromNode(RE::NiAVObject* a_node) {

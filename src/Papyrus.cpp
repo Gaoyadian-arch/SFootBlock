@@ -1,4 +1,4 @@
-﻿#include "Papyrus.h"
+#include "Papyrus.h"
 
 using namespace RE;
 using namespace RE::BSScript;
@@ -12,7 +12,7 @@ using namespace SKSE;
  * success.
  */
 
-namespace OFootBlock {
+namespace SFootRestrictor {
 
     void InitializeHook(Trampoline& trampoline) {
         // The trampoline can be used to write a new call instruction at a given address (here the start of the function
@@ -26,4 +26,3 @@ namespace OFootBlock {
 
     }
 }
-
