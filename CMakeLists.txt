@@ -6,7 +6,7 @@ message("Using toolchain file ${CMAKE_TOOLCHAIN_FILE}.")
 ## Define project
 ########################################################################################################################
 project(
-        OFootBlock
+        SFootRestrictor
         VERSION 1.0.0
         DESCRIPTION "SHYUE.CC SKSE plugin built with CommonLibSSE."
         LANGUAGES CXX)
@@ -53,7 +53,7 @@ set(sources
     src/Utils/BoneUtils.cpp
     src/Utils/ActorUtils.cpp
 
-    src/Events/OFootBlockEventListener.cpp
+    src/Events/SceneEventListener.cpp
     src/Events/EquipEventSink.cpp
     src/Events/InputEventSink.cpp
     src/Events/InputChordDetector.cpp
@@ -97,7 +97,7 @@ target_include_directories(${PROJECT_NAME}
 
 target_include_directories(${PROJECT_NAME}
         PRIVATE
-        ${CMAKE_SOURCE_DIR}/external/openvr/headers)
+        ${CMAKE_SOURCE_DIR}/extern/openvr/headers)
 
 target_link_libraries(${PROJECT_NAME}
         PRIVATE
@@ -119,7 +119,7 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/include/Header"
 install(TARGETS ${PROJECT_NAME}
         DESTINATION "${CMAKE_INSTALL_LIBDIR}")
 
-set(OUTPUT_FOLDER "D:/GreatGAME/SkyrimSE/Data")
+set(OUTPUT_FOLDER "${CMAKE_CURRENT_SOURCE_DIR}/data")
 
 if(DEFINED OUTPUT_FOLDER)
     # If you specify an <OUTPUT_FOLDER> (including via environment variables)

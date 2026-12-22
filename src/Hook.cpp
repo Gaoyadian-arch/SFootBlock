@@ -1,5 +1,7 @@
 #include "Hook.h"
 
+#include <atomic>
+#include <cstdint>
 #include <shared_mutex>
 
 #include <mutex>
@@ -27,13 +29,15 @@ namespace Hook {
     using NiAVObject = RE::NiAVObject;
     using NiNode = RE::NiNode;
     static std::atomic_bool g_Enable{true};
-    static std::atomic_bool g_OStim{false};
+    static std::atomic<std::uint32_t> g_ActiveThreads{0};
 
-    void CharacterHook::EnableHook() { 
+    void CharacterHook::EnableHook() {
         g_Enable.store(!g_Enable.load(std::memory_order_acquire), std::memory_order_release);
     }
 
-    void CharacterHook::SetOStimState(bool state) { g_OStim.store(state, std::memory_order_release); }
+    void CharacterHook::SetActiveThreads(std::uint32_t count) {
+        g_ActiveThreads.store(count, std::memory_order_release);
+    }
 
     // Hook PlayerCharacter::UpdateAnimation - called every frame to update animations
     void CharacterHook::UpdateAnimation(RE::Actor* a_this, float a_delta) {
@@ -47,18 +51,14 @@ namespace Hook {
                 return;
             }
 
-            // Check whether this is an OStim scene actor
+            // Check whether this is a scene actor wearing heels
             auto actorManager = Utils::ActorUtils::ActorCheckUtils::GetSingleton();
             if (!actorManager->ShouldFreeze(a_this->formID)) {
                 return;
             }
 
-            // Note: We restore bones AFTER Update but update is called before UpdateAnimation
-            // So we'll handle restoration in UpdateAnimation instead
-            auto btfm = Utils::BoneUtils::BoneTransformManager::GetSingleton();
-            if (btfm->HasCapturedBones()) {
-                btfm->RestoreFootBones(a_this);
-            }
+            // Restore the actor's captured foot bone rotations after the game updates the skeleton.
+            Utils::BoneUtils::BoneTransformManager::GetSingleton()->RestoreFootBones(a_this);
         }
     }
 
@@ -69,47 +69,36 @@ namespace Hook {
     void CharacterHook::CharacterUpdate(RE::Actor* a_this, float a_delta) {
         // Call original Update first - this updates all bone animations
         _CharacterUpdate(a_this, a_delta);
-        auto boneCache = Utils::BoneUtils::BoneCache::GetSingleton();
-        if (boneCache->HasCached()) {
-            return;
-        }
 
         if (!a_this) {
             return;
         }
 
-        // Check whether this is an OStim scene actor
+        // Check whether this is a scene actor wearing heels
         auto actorManager = Utils::ActorUtils::ActorCheckUtils::GetSingleton();
         if (!actorManager->ShouldFreeze(a_this->formID)) {
             return;
         }
 
-        auto btfm = Utils::BoneUtils::BoneTransformManager::GetSingleton();
-        if (btfm->HasCapturedBones()) {
-            btfm->MarkFootBones(a_this);
-        }
+        Utils::BoneUtils::BoneTransformManager::GetSingleton()->MarkFootBones(a_this);
     }
 
     // Hook NiNode::UpdateDownwardPass - called every frame to update animations
     void CharacterHook::UpdateDownwardPass(NiNode* a_this, RE::NiUpdateData& a_data, std::uint32_t a_arg2) {
         _UpdateDownwardPass(a_this, a_data, a_arg2);
         if (g_Enable.load(std::memory_order_acquire)) {
-            if (!g_OStim.load(std::memory_order_acquire)) {
+            if (g_ActiveThreads.load(std::memory_order_acquire) == 0) {
                 return;
             }
 
-            auto boneCache = Utils::BoneUtils::BoneCache::GetSingleton();
-            if (boneCache->IsTarget(a_this)) {
-                auto btfm = Utils::BoneUtils::BoneTransformManager::GetSingleton();
-                btfm->RestoreNPCFootBones(a_this);
-            }
+            Utils::BoneUtils::BoneCache::GetSingleton()->RestoreNode(a_this);
         }
     }
 
     // ===== Install Hooks =====
     void CharacterHook::Install() {
         // auto& trampoline = SKSE::GetTrampoline();
-        
+
         // Hook Character vtable
         REL::Relocation<std::uintptr_t> PlayerCharacterVtbl{RE::VTABLE_PlayerCharacter[0]};
         REL::Relocation<std::uintptr_t> CharacterVtbl{RE::VTABLE_Character[0]};

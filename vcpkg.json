@@ -12,7 +12,11 @@
       "dependencies": [
         "articuno",
         "pugixml",
-        "spdlog",
+        {
+          "name": "spdlog",
+          "version>=": "1.16.0",
+          "features": ["wchar"]
+        },
         "directxtk",
         "rsm-binary-io",
         "catch2",

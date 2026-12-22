@@ -1,7 +1,7 @@
 #include <cstddef>
 #include "Hook.h"
 
-#include "Events/OFootBlockEventListener.h"
+#include "Events/SceneEventListener.h"
 #include "Events/EquipEventSink.h"
 #include "Events/InputEventSink.h"
 #include "Events/CellWatcher.h"
@@ -64,7 +64,7 @@ namespace {
     void InitializeSerialization() {
         log::trace("Initializing cosave serialization...");
         auto* serde = GetSerializationInterface();
-        serde->SetUniqueID(_byteswap_ulong('OFB'));
+        serde->SetUniqueID(_byteswap_ulong('SFRX'));
         log::trace("Cosave serialization initialized.");
     }
 
@@ -110,8 +110,8 @@ namespace {
                     // It is now safe to access form data.
                     case MessagingInterface::kDataLoaded: {
                         Hook::CharacterHook::Install();
-                        auto ofbe = Events::OFootBlockEventListener::GetSingleton();
-                        ofbe->Register();
+                        auto listener = Events::SceneEventListener::GetSingleton();
+                        listener->Register();
 
                         auto ees = Events::EquipListener::GetSingleton();
                         ees->Register();
@@ -130,8 +130,7 @@ namespace {
                     case MessagingInterface::kPreLoadGame:  // Player selected a game to load, but it hasn't loaded yet.
                                                             // Data will be the name of the loaded save.
                     {
-                        auto cachemgr = Utils::BoneUtils::BoneCache::GetSingleton();
-                        cachemgr->Clear();
+                        Events::SceneEventListener::GetSingleton()->ClearAll();
                         break;
                     }
                     case MessagingInterface::kPostLoadGame:  // Player's selected save game has finished loading.
@@ -160,7 +159,7 @@ namespace {
 extern "C" DLLEXPORT constinit auto SKSEPlugin_Version = []() {
     SKSE::PluginVersionData v;
     v.PluginVersion(REL::Version("1.0.0.0"sv));
-    v.PluginName("OFootBlock");
+    v.PluginName("SFootRestrictor");
     v.AuthorName("Shyuecc");
     v.UsesAddressLibrary();
     v.UsesNoStructs();
@@ -168,15 +167,15 @@ extern "C" DLLEXPORT constinit auto SKSEPlugin_Version = []() {
     return v;
 }();
 
-extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Query(const SKSE::QueryInterface* a_skse, SKSE::PluginInfo* a_info) {
+extern "C" DLLEXPORT bool SKSEPlugin_Query(const SKSE::QueryInterface* a_skse, SKSE::PluginInfo* a_info) {
     a_info->infoVersion = SKSE::PluginInfo::kVersion;
-    a_info->name = "OFootBlock";
+    a_info->name = "SFootRestrictor";
     a_info->version = 0x01000000;
 
     return true;
 }
 
-extern "C" DLLEXPORT bool SKSEAPI SKSEPlugin_Load(const LoadInterface* skse) {
+extern "C" DLLEXPORT bool SKSEPlugin_Load(const LoadInterface* skse) {
     InitializeLogging();
 
     auto* plugin = PluginDeclaration::GetSingleton();
