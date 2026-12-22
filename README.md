@@ -17,8 +17,6 @@ The project was originally named **OFootBlock** and written for OStim. It has be
 - ConsoleUtilSSE NG (the Papyrus script uses `ConsoleUtil.PrintMessage` for the initialization message).
 - Do not load the old `OFootBlock` alongside `SFootRestrictor`. They are separate plugins with different ESP/script names, but both patch the same engine vtable hooks and keep independent OStim/SexLab scene state; they are not designed to run together. Use only one version in `SKSE/Plugins` and in your mod list.
 
-> SexLab is a hard requirement; the plugin does not fall back to a non-SexLab mode.
-
 ## Installation
 
 1. Install with a mod manager such as Mod Organizer 2, or copy the contents of `data/` into the game's `Data` directory manually.
