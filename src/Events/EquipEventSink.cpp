@@ -17,16 +17,25 @@ namespace Events {
     
     namespace {
         void LogHeelHeight(RE::Actor* actor, float heelHeight, bool equipped) {
+            if (!equipped) {
+                logger::info("[SFootRestrictor] Actor {} (formID {}): foot pitch restrain is removed", actor->GetName(),
+                             actor->GetFormID());
+                if (auto* console = RE::ConsoleLog::GetSingleton()) {
+                    console->Print("SFootRestrictor: %s (formID %u): foot pitch restrain is removed", actor->GetName(),
+                                   actor->GetFormID());
+                }
+                return;
+            }
+
             const float minPitchDegrees =
                 Utils::BoneUtils::ComputeMinimumFootPitch(heelHeight) * 180.0f / std::numbers::pi_v<float>;
 
             logger::info("[SFootRestrictor] {} heels for {} (formID {}): heelHeight={:.2f}, minPitch={:.2f} deg",
-                         equipped ? "Equipped" : "Unequipped", actor->GetName(), actor->GetFormID(), heelHeight,
-                         minPitchDegrees);
+                         "Equipped", actor->GetName(), actor->GetFormID(), heelHeight, minPitchDegrees);
 
             if (auto* console = RE::ConsoleLog::GetSingleton()) {
-                console->Print("SFootRestrictor: %s %s heels, heelHeight=%.2f, minPitch=%.2f deg", actor->GetName(),
-                               equipped ? "equipped" : "unequipped", heelHeight, minPitchDegrees);
+                console->Print("SFootRestrictor: %s equipped heels, heelHeight=%.2f, minPitch=%.2f deg", actor->GetName(),
+                               heelHeight, minPitchDegrees);
             }
         }
     }  // namespace

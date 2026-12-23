@@ -110,13 +110,15 @@
             "name": "release-msvc",
             "displayName": "Release (MSVC)",
             "configurePreset": "build-release-msvc",
-            "description": "Optimized release build."
+            "description": "Optimized release build.",
+            "configuration": "RelWithDebInfo"
         },
         {
             "name": "debug-msvc",
             "displayName": "Debug (MSVC)",
             "configurePreset": "build-debug-msvc",
-            "description": "Debug build for testing."
+            "description": "Debug build for testing.",
+            "configuration": "Debug"
         }
     ],
     "testPresets": [
