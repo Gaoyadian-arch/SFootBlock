@@ -228,30 +228,10 @@ namespace Utils::SkeeUtils {
         auto* actorBase = actor->GetActorBase();
         const bool isFemale = actorBase && actorBase->IsFemale();
         if (g_niTransformV2) {
-            auto query = [&](bool a_firstPerson, bool a_isFemale) {
-                RE::NiTransform result;
-                const bool found = g_niTransformV2->GetOverrideNodeTransform(
-                    actor, a_firstPerson, a_isFemale, SkeeFixedString(kRootNodeName), SkeeFixedString(kHeelHeightKey),
-                    kNodeTransformPositionKey, &result);
-                logger::info("[SFootRestrictor] SKEE v2 query actor={} formID={:08X} female={} fp={} found={} x={:.4f} "
-                             "y={:.4f} z={:.4f}",
-                             actor->GetName(), actor->GetFormID(), a_isFemale, a_firstPerson, found, result.translate.x,
-                             result.translate.y, result.translate.z);
-                return found ? result : RE::NiTransform{};
-            };
-
-            logger::info("[SFootRestrictor] SKEE v2 heel query for {} (formID {:08X}), actor female={}",
-                         actor->GetName(), actor->GetFormID(), isFemale);
             RE::NiTransform transform;
-            const bool found = g_niTransformV2->GetOverrideNodeTransform(
-                actor, false, isFemale, SkeeFixedString(kRootNodeName), SkeeFixedString(kHeelHeightKey),
-                kNodeTransformPositionKey, &transform);
-            logger::info("[SFootRestrictor] SKEE v2 primary query found={} x={:.4f} y={:.4f} z={:.4f}", found,
-                         transform.translate.x, transform.translate.y, transform.translate.z);
-            query(false, !isFemale);
-            query(true, isFemale);
-            query(true, !isFemale);
-            if (!found) {
+            if (!g_niTransformV2->GetOverrideNodeTransform(actor, false, isFemale, SkeeFixedString(kRootNodeName),
+                                                           SkeeFixedString(kHeelHeightKey),
+                                                           kNodeTransformPositionKey, &transform)) {
                 return 0.0f;
             }
             return std::isfinite(transform.translate.z) ? transform.translate.z : 0.0f;
