@@ -5,4 +5,5 @@
 *.pdb
 /AGENTS.md
 /docs/
-/extern/CommonLibVR/
+/extern/CommonLibVR/*
+!/extern/CommonLibVR/.gitkeep
