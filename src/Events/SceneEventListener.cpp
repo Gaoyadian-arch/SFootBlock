@@ -169,6 +169,10 @@ namespace Events {
             }
 
             actors.insert(formID);
+            if (actor->IsPlayerRef()) {
+                RE::ConsoleLog::GetSingleton()->Print("SFootRestrictor: player added to actor track (thread %d)",
+                                                     threadID);
+            }
             if (!wasActive) {
                 boneManager->CaptureFootBones(actor);
                 logger::info("[SFootRestrictor] Scene start register actor {} (thread {})", actor->GetName(),
@@ -211,6 +215,10 @@ namespace Events {
                 boneManager->ReleaseActor(formID);
                 logger::info("[SFootRestrictor] Scene end unregister actor {} (formID {})",
                              actor ? actor->GetName() : "<missing>", formID);
+                if (actor && actor->IsPlayerRef()) {
+                    RE::ConsoleLog::GetSingleton()->Print(
+                        "SFootRestrictor: player removed from actor track (formID %u)", formID);
+                }
             } else {
                 logger::info("[SFootRestrictor] Actor {} remains active in {} other scene(s)",
                              actor ? actor->GetName() : "<missing>", remaining);

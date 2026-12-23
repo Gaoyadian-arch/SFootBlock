@@ -6,6 +6,39 @@ using namespace SKSE;
 using namespace SKSE::log;
 
 namespace Utils::BoneUtils {
+    namespace {
+        // Local foot pitch is the X component of the XYZ Euler decomposition.
+        bool IsFootBone(std::string_view boneName) {
+            return boneName == "NPC L Foot [Lft ]" || boneName == "NPC R Foot [Rft ]";
+        }
+
+        bool GetFootPitch(const RE::NiMatrix3& rotation, float& outPitch) {
+            RE::NiPoint3 euler;
+            if (!rotation.ToEulerAnglesXYZ(euler)) {
+                return false;
+            }
+            outPitch = euler.x;
+            return true;
+        }
+
+        bool ApplyFootPitch(RE::NiMatrix3& rotation, float pitch) {
+            RE::NiPoint3 euler;
+            if (!rotation.ToEulerAnglesXYZ(euler)) {
+                return false;
+            }
+            euler.x = pitch;
+            rotation.SetEulerAnglesXYZ(euler);
+            return true;
+        }
+
+        void ApplyBoneTransform(RE::NiAVObject* bone, const BoneTransform& transform) {
+            if (transform.pitchOnly && ApplyFootPitch(bone->local.rotate, transform.pitch)) {
+                return;
+            }
+            bone->local.rotate = transform.rotation;
+        }
+    }  // namespace
+
     bool BoneTransformManager::CaptureFootBones(RE::Actor* actor) {
         if (!actor) {
             log::warn("[SFootRestrictor] Cannot capture foot bones - actor is null");
@@ -16,8 +49,6 @@ namespace Utils::BoneUtils {
         auto* root = actor->Get3D();
         if (!root) {
             log::warn("[SFootRestrictor] Cannot capture foot bones - 3D model is null Actor:{}", actor->GetName());
-            std::unique_lock lock(m_mutex);
-            m_actorBones.erase(formID);
             return false;
         }
 
@@ -27,6 +58,17 @@ namespace Utils::BoneUtils {
             if (bone) {
                 BoneTransform transform;
                 transform.rotation = bone->local.rotate;
+                if (IsFootBone(boneName)) {
+                    if (GetFootPitch(bone->local.rotate, transform.pitch)) {
+                        transform.pitchOnly = true;
+                        log::info("[SFootRestrictor] Captured local foot pitch X={:.4f} for {}", transform.pitch,
+                                  boneName);
+                    } else {
+                        log::warn(
+                            "[SFootRestrictor] Could not extract local pitch for {}; falling back to full rotation",
+                            boneName);
+                    }
+                }
                 bones[boneName] = transform;
             } else {
                 log::info("[SFootRestrictor] Could not find bone: {} for {}", boneName, actor->GetName());
@@ -34,12 +76,10 @@ namespace Utils::BoneUtils {
         }
 
         const auto count = bones.size();
-        {
-            std::unique_lock lock(m_mutex);
-            if (count > 0) {
+        if (count > 0) {
+            {
+                std::unique_lock lock(m_mutex);
                 m_actorBones[formID] = std::move(bones);
-            } else {
-                m_actorBones.erase(formID);
             }
         }
 
@@ -58,12 +98,16 @@ namespace Utils::BoneUtils {
             return;
         }
 
+        const RE::FormID formID = actor->GetFormID();
+        if (!HasCapturedBones(formID) && !CaptureFootBones(actor)) {
+            return;
+        }
+
         auto* root = actor->Get3D();
         if (!root) {
             return;
         }
 
-        const RE::FormID formID = actor->GetFormID();
         std::shared_lock lock(m_mutex);
         auto it = m_actorBones.find(formID);
         if (it == m_actorBones.end()) {
@@ -73,7 +117,7 @@ namespace Utils::BoneUtils {
         for (const auto& [boneName, transform] : it->second) {
             auto* bone = root->GetObjectByName(boneName);
             if (bone) {
-                bone->local.rotate = transform.rotation;
+                ApplyBoneTransform(bone, transform);
             }
         }
     }
@@ -83,13 +127,15 @@ namespace Utils::BoneUtils {
             return;
         }
 
+        const RE::FormID formID = actor->GetFormID();
+        if (!HasCapturedBones(formID) && !CaptureFootBones(actor)) {
+            return;
+        }
+
         auto* root = actor->Get3D();
         if (!root) {
             return;
         }
-
-        const RE::FormID formID = actor->GetFormID();
-        auto* boneCache = BoneCache::GetSingleton();
 
         std::shared_lock lock(m_mutex);
         auto it = m_actorBones.find(formID);
@@ -97,10 +143,13 @@ namespace Utils::BoneUtils {
             return;
         }
 
+        auto* boneCache = BoneCache::GetSingleton();
+        // Rebuild this actor's node map from the current 3D so a reloaded model never keeps stale pointers.
+        boneCache->RemoveActor(formID);
         for (const auto& [boneName, transform] : it->second) {
             auto* bone = root->GetObjectByName(boneName);
             if (bone) {
-                boneCache->RegisterBone(bone, transform.rotation, formID);
+                boneCache->RegisterBone(bone, transform, formID);
             }
         }
     }
@@ -127,13 +176,13 @@ namespace Utils::BoneUtils {
         BoneCache::GetSingleton()->Clear();
     }
 
-    void BoneCache::RegisterBone(RE::NiAVObject* a_node, const RE::NiMatrix3& a_rotation, RE::FormID a_owner) {
+    void BoneCache::RegisterBone(RE::NiAVObject* a_node, const BoneTransform& a_transform, RE::FormID a_owner) {
         if (!a_node) {
             return;
         }
 
         std::unique_lock lock(m_mutex);
-        m_targetBones[reinterpret_cast<uintptr_t>(a_node)] = Entry{a_rotation, a_owner};
+        m_targetBones[reinterpret_cast<uintptr_t>(a_node)] = Entry{a_transform, a_owner};
     }
 
     bool BoneCache::RestoreNode(RE::NiAVObject* a_node) {
@@ -147,7 +196,7 @@ namespace Utils::BoneUtils {
             return false;
         }
 
-        a_node->local.rotate = it->second.rotation;
+        ApplyBoneTransform(a_node, it->second.transform);
         return true;
     }
 

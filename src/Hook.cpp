@@ -85,14 +85,12 @@ namespace Hook {
 
     // Hook NiNode::UpdateDownwardPass - called every frame to update animations
     void CharacterHook::UpdateDownwardPass(NiNode* a_this, RE::NiUpdateData& a_data, std::uint32_t a_arg2) {
-        _UpdateDownwardPass(a_this, a_data, a_arg2);
         if (g_Enable.load(std::memory_order_acquire)) {
-            if (g_ActiveThreads.load(std::memory_order_acquire) == 0) {
-                return;
+            if (g_ActiveThreads.load(std::memory_order_acquire) != 0) {
+                Utils::BoneUtils::BoneCache::GetSingleton()->RestoreNode(a_this);
             }
-
-            Utils::BoneUtils::BoneCache::GetSingleton()->RestoreNode(a_this);
         }
+        _UpdateDownwardPass(a_this, a_data, a_arg2);
     }
 
     // ===== Install Hooks =====
@@ -104,11 +102,11 @@ namespace Hook {
         REL::Relocation<std::uintptr_t> CharacterVtbl{RE::VTABLE_Character[0]};
         REL::Relocation<std::uintptr_t> NiNodeVtbl{RE::VTABLE_NiNode[0]};
 
-        // UpdateAnimation is at offset 0x7D (125 decimal)
+        // UpdateAnimation is at vtable slot index 0x7D (125 decimal)
         _UpdateAnimation = PlayerCharacterVtbl.write_vfunc(0x7D, UpdateAnimation);
-        // UpdateAnimation is at offset 0xAD (125 decimal)
+        // Character::Update is at vtable slot index 0xAD (173 decimal)
         _CharacterUpdate = CharacterVtbl.write_vfunc(0xAD, CharacterUpdate);
-        // UpdateDownwardPass is at offset 0x2C (125 decimal)
+        // UpdateDownwardPass is at vtable slot index 0x2C (44 decimal)
         _UpdateDownwardPass = NiNodeVtbl.write_vfunc(0x2C, UpdateDownwardPass);
     }
 }

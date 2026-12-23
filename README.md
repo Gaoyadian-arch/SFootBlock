@@ -1,21 +1,24 @@
 # SFootRestrictor
 
-An SKSE64 plugin for Skyrim Special Edition. During SexLab scenes, it detects female actors wearing foot-slot armor, captures their foot-bone rotations, and keeps restoring those rotations while the scene is running.
+An SKSE64 plugin for Skyrim Special Edition. During SexLab scenes, it detects female actors wearing foot-slot armor, captures the feet's local pitch (Euler X), and keeps restoring that pitch while the scene is running; toe bones keep the original full-rotation capture/restore behavior.
 
 The project was originally named **OFootBlock** and written for OStim. It has been migrated to SexLab; the plugin name, ESP, Papyrus script, and DLL are now consistently named `SFootRestrictor`.
 
-> 这是一个用于 Skyrim Special Edition 的 SKSE64 插件。在 SexLab 场景进行期间，它会检测脚部装备槽中穿着护甲的女性角色，捕获她们的脚部骨骼旋转，并在场景运行期间持续恢复这些旋转。
+> 这是一个用于 Skyrim Special Edition 的 SKSE64 插件。在 SexLab 场景进行期间，它会检测脚部装备槽中穿着护甲的女性角色，捕获脚部骨骼的局部 pitch（欧拉 X 分量），并在场景运行期间持续恢复该 pitch；脚趾骨骼仍保持原来的完整旋转捕获/恢复逻辑。
 >
 > 本项目最初名为 **OFootBlock**，为 OStim 编写，现已迁移到 SexLab；插件名称、ESP、Papyrus 脚本和 DLL 现已统一命名为 `SFootRestrictor`。
 
 ## Requirements
 
-- Skyrim Special Edition (developed and tested for SE; uses the Address Library and does not depend on engine struct layouts).
+- Skyrim Special Edition **1.5.97** (the version used for development and testing). The DLL is built with CommonLibSSE-NG using the Address Library and no engine struct layouts, and the ESP only depends on `Skyrim.esm`, so other Skyrim SE/AE versions supported by the installed CommonLibSSE-NG build, Address Library, and SexLab may also work; other versions have not been tested.
 - SKSE64.
 - Address Library for SKSE Plugins.
 - SexLab Framework / SexLab P+ (developed and tested with SexLab P+ V2.17.1 NG; relies on `SexLabUtil` and the `HookAnimationStart` / `HookAnimationEnd` events).
 - ConsoleUtilSSE NG (the Papyrus script uses `ConsoleUtil.PrintMessage` for the initialization message).
-- Do not load the old `OFootBlock` alongside `SFootRestrictor`. They are separate plugins with different ESP/script names, but both patch the same engine vtable hooks and keep independent OStim/SexLab scene state; they are not designed to run together. Use only one version in `SKSE/Plugins` and in your mod list.
+
+## Compatibility
+
+The old `OFootBlock` (for OStim) and `SFootRestrictor` (for SexLab) can coexist. They use different ESP, script, and DLL names, keep independent scene state, and an actor cannot be in an OStim and a SexLab scene at the same time, so each plugin only affects actors from its own framework's scenes. Both install their hooks on the same three vtable slots through the normal `write_vfunc` chain. Since both use the default Left Shift + F6 chord, pressing it toggles both plugins together, which is expected.
 
 ## Installation
 
@@ -48,7 +51,7 @@ The project was originally named **OFootBlock** and written for OStim. It has be
   Thread=<threadID>
   ```
 
-- Only registered scene actors wearing foot-slot armor have their foot bones frozen; freezing is released when the last associated thread ends.
+- Only registered scene actors wearing foot-slot armor have their foot pitch frozen (toe bones keep full-rotation freezing); freezing is released when the last associated thread ends.
 - If an actor equips or unequips foot-slot gear during a scene, the `TESEquipEvent` listener updates its state.
 - The toggle is a global runtime switch, not an MCM setting.
 
@@ -102,7 +105,7 @@ SceneEventListener (C++)
 ActorCheckUtils + BoneTransformManager / BoneCache
         |
         v
-Hook: restore / preserve foot-bone rotations
+Hook: preserve foot-bone local pitch (toe rotations restored in full)
 ```
 
 The plugin installs its vtable hooks and registers the scene event, equipment event, input event, and cell/menu listeners when `kDataLoaded` is received. Captured foot-bone transforms are stored per actor FormID; the corresponding data is removed when a scene ends or the cache is cleared.

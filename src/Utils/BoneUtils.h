@@ -15,7 +15,9 @@ namespace Utils::BoneUtils {
     struct BoneTransform {
         RE::NiPoint3 position{};
         RE::NiMatrix3 rotation{};
+        float pitch{0.0f};
         float scale{1.0f};
+        bool pitchOnly{false};
     };
 
     // Store original bone transforms per actor so concurrent scenes stay independent.
@@ -57,8 +59,8 @@ namespace Utils::BoneUtils {
 
         BoneCache() = default;
 
-        // Register a bone node and the rotation that should be restored on it.
-        void RegisterBone(RE::NiAVObject* a_node, const RE::NiMatrix3& a_rotation, RE::FormID a_owner);
+        // Register a bone node and the constraint that should be restored on it.
+        void RegisterBone(RE::NiAVObject* a_node, const BoneTransform& a_transform, RE::FormID a_owner);
 
         // Restore the node if it is one of the tracked target bones.
         bool RestoreNode(RE::NiAVObject* a_node);
@@ -72,7 +74,7 @@ namespace Utils::BoneUtils {
         void Reset();
     private:
         struct Entry {
-            RE::NiMatrix3 rotation{};
+            BoneTransform transform;
             RE::FormID owner{0};
         };
 
