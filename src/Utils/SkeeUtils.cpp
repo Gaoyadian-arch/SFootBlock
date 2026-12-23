@@ -1,7 +1,9 @@
 #include "Utils/SkeeUtils.h"
 
+#include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <string>
 
 #include "RE/Skyrim.h"
 #include "SKSE/SKSE.h"
@@ -26,6 +28,61 @@ namespace {
 
     struct InterfaceExchangeMessage {
         IInterfaceMap* interfaceMap = nullptr;
+    };
+
+    // RaceMenu 0.4.16 and earlier expose NiTransform interface v2, whose ABI uses
+    // this by-value SKEEFixedString (std::string + FNV-1a hash) and a different vtable.
+    class SkeeFixedString {
+    public:
+        explicit SkeeFixedString(const char* a_str) : _internal(a_str), _hash(HashLower(a_str)) {}
+
+        std::string _internal;
+        std::size_t _hash;
+
+    private:
+        static std::size_t HashLower(const char* a_str) {
+            constexpr std::size_t offsetBasis = 14695981039346656037ULL;
+            constexpr std::size_t prime = 1099511628211ULL;
+
+            std::size_t hash = offsetBasis;
+            for (const unsigned char* p = reinterpret_cast<const unsigned char*>(a_str); *p; ++p) {
+                hash ^= static_cast<std::size_t>(std::tolower(*p));
+                hash *= prime;
+            }
+            return hash;
+        }
+    };
+
+    class INiTransformInterfaceV2 : public IPluginInterface {
+    public:
+        // Only the position lookup is called; the remaining slots preserve the v2 vtable order.
+        virtual void Save(void* a_serialization, skee_u32 a_version) = 0;
+        virtual bool Load(void* a_serialization, skee_u32 a_version, const void* a_stringTable) = 0;
+        virtual bool AddNodeTransform(RE::TESObjectREFR* a_ref, bool a_firstPerson, bool a_isFemale,
+                                      SkeeFixedString a_node, SkeeFixedString a_name, void* a_value) = 0;
+        virtual bool RemoveNodeTransformComponent(RE::TESObjectREFR* a_ref, bool a_firstPerson, bool a_isFemale,
+                                                  SkeeFixedString a_node, SkeeFixedString a_name, skee_u16 a_key,
+                                                  skee_u16 a_index) = 0;
+        virtual bool RemoveNodeTransform(RE::TESObjectREFR* a_ref, bool a_firstPerson, bool a_isFemale,
+                                         SkeeFixedString a_node, SkeeFixedString a_name) = 0;
+        virtual void RemoveAllReferenceTransforms(RE::TESObjectREFR* a_ref) = 0;
+        virtual void GetOverrideNodeValue(RE::TESObjectREFR* a_ref, bool a_firstPerson, bool a_isFemale,
+                                          SkeeFixedString a_node, SkeeFixedString a_name, skee_u16 a_key,
+                                          std::int8_t a_index) = 0;
+        virtual bool GetOverrideNodeTransform(RE::TESObjectREFR* a_ref, bool a_firstPerson, bool a_isFemale,
+                                              SkeeFixedString a_node, SkeeFixedString a_name, skee_u16 a_key,
+                                              RE::NiTransform* a_result) = 0;
+        virtual void GetOverrideTransform(void* a_set, skee_u16 a_key, RE::NiTransform* a_result) = 0;
+        virtual SkeeFixedString GetRootModelPath(RE::TESObjectREFR* a_ref, bool a_firstPerson,
+                                                 bool a_isFemale) = 0;
+        virtual void UpdateNodeAllTransforms(RE::TESObjectREFR* a_ref) = 0;
+        virtual void VisitNodes(RE::TESObjectREFR* a_ref, bool a_firstPerson, bool a_isFemale,
+                                void* a_visitor) = 0;
+        virtual bool VisitNodeTransforms(RE::TESObjectREFR* a_ref, bool a_firstPerson, bool a_isFemale,
+                                         void* a_node, void* a_eachKey, void* a_finalize) = 0;
+        virtual void UpdateNodeTransforms(RE::TESObjectREFR* a_ref, bool a_firstPerson, bool a_isFemale,
+                                          SkeeFixedString a_node) = 0;
+        virtual void VisitStrings(void* a_functor) = 0;
     };
 
     class INiTransformInterface : public IPluginInterface {
@@ -108,13 +165,17 @@ namespace {
     constexpr const char* kNiTransformInterfaceName = "NiTransform";
     constexpr const char* kRootNodeName = "NPC";
     constexpr const char* kHeelHeightKey = "internal";
+    constexpr skee_u16 kNodeTransformPositionKey = 31;
+    constexpr skee_u32 kNiTransformVersionLegacy = 2;
+    constexpr skee_u32 kNiTransformVersionCurrent = 3;
 
     INiTransformInterface* g_niTransform = nullptr;
+    INiTransformInterfaceV2* g_niTransformV2 = nullptr;
 }
 
 namespace Utils::SkeeUtils {
     bool Initialize() {
-        if (g_niTransform) {
+        if (g_niTransform || g_niTransformV2) {
             return true;
         }
 
@@ -137,20 +198,46 @@ namespace Utils::SkeeUtils {
             return false;
         }
 
-        auto* niTransform = static_cast<INiTransformInterface*>(base);
-        g_niTransform = niTransform;
-        SKSE::log::info("[SFootRestrictor] SKEE NiTransform interface connected (version {})",
-                        niTransform->GetVersion());
+        const auto version = base->GetVersion();
+        if (version == kNiTransformVersionLegacy) {
+            g_niTransformV2 = static_cast<INiTransformInterfaceV2*>(base);
+            SKSE::log::info("[SFootRestrictor] SKEE NiTransform interface connected (version {}, legacy ABI)",
+                            version);
+            return true;
+        }
+        if (version < kNiTransformVersionCurrent) {
+            SKSE::log::warn("[SFootRestrictor] Unsupported SKEE NiTransform interface version {}; heel heights "
+                            "will read as 0",
+                            version);
+            return false;
+        }
+
+        g_niTransform = static_cast<INiTransformInterface*>(base);
+        SKSE::log::info("[SFootRestrictor] SKEE NiTransform interface connected (version {})", version);
         return true;
     }
 
     float GetHeelHeight(RE::Actor* actor) {
-        if (!actor || !g_niTransform) {
+        if (!actor) {
             return 0.0f;
         }
 
         auto* actorBase = actor->GetActorBase();
         const bool isFemale = actorBase && actorBase->IsFemale();
+        if (g_niTransformV2) {
+            RE::NiTransform transform;
+            if (!g_niTransformV2->GetOverrideNodeTransform(actor, false, isFemale, SkeeFixedString(kRootNodeName),
+                                                           SkeeFixedString(kHeelHeightKey),
+                                                           kNodeTransformPositionKey, &transform)) {
+                return 0.0f;
+            }
+            return std::isfinite(transform.translate.z) ? transform.translate.z : 0.0f;
+        }
+
+        if (!g_niTransform) {
+            return 0.0f;
+        }
+
         if (!g_niTransform->HasNodeTransformPosition(actor, false, isFemale, kRootNodeName, kHeelHeightKey)) {
             return 0.0f;
         }
