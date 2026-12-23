@@ -2,13 +2,13 @@
 
 An SKSE64 plugin for Skyrim Special Edition. During SexLab scenes, it detects female actors wearing foot-slot armor and clamps the feet's local pitch (Euler X) to a minimum derived from heel height; pitch above that minimum follows the animation, while toe bones keep the original full-rotation capture/restore behavior.
 
-SFootRestrictor is an independent work inspired by the original OFootBlock concept by Shyuecc. It is not a migration or port of OFootBlock, but a separate implementation for SexLab; only the basic idea is shared with the OStim version, and the implementation and technical design are different. The plugin, ESP, Papyrus script, and DLL are all named SFootRestrictor.
+SFootRestrictor is an independent work inspired by the original OFootBlock concept by Shyuecc. It is not a migration or improvement of OFootBlock, but a similar implementation for SexLab; the two share the basic idea, and their implementation and technical design are not completely identical.
 
 This mod does NOT freeze the foot bones; it only restricts their pitch and can dynamically adapt the limit to heel height. The toe bones are an exception: they keep the original full-rotation capture/restore behavior.
 
 > 这是一个用于 Skyrim Special Edition 的 SKSE64 插件。在 SexLab 场景进行期间，它会检测脚部装备槽中穿着护甲的女性角色，并根据鞋跟高度为脚部骨骼的局部 pitch（欧拉 X 分量）设定下限；高于下限的 pitch 跟随动画，脚趾骨骼仍保持原来的完整旋转捕获/恢复逻辑。
 >
-> 本项目是受 Shyuecc 原版 OFootBlock 概念启发的独立作品。它并非 OFootBlock 的迁移或移植，而是面向 SexLab 的独立实现；两者仅共享基本思路，具体实现和技术设计并不相同。插件、ESP、Papyrus 脚本和 DLL 均命名为 SFootRestrictor。
+> 本项目是受 Shyuecc 原版 OFootBlock 概念启发的独立作品。它并非 OFootBlock 的迁移或改进，而是面向 SexLab 的相似实现；两者共享基本思路，具体实现和技术设计并不完全相同。
 >
 > 本模组不会冻结脚部骨骼，只限制其 pitch，并能根据鞋跟高度动态调整这一限制。脚趾骨骼是例外：仍保持原有的完整旋转捕获/恢复逻辑。
 
