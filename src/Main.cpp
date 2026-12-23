@@ -6,6 +6,7 @@
 #include "Events/InputEventSink.h"
 #include "Events/CellWatcher.h"
 #include "Utils/BoneUtils.h"
+#include "Utils/SkeeUtils.h"
 
 using namespace RE::BSScript;
 using namespace SKSE;
@@ -109,6 +110,8 @@ namespace {
                     // All ESM/ESL/ESP plugins have loaded, main menu is now active.
                     // It is now safe to access form data.
                     case MessagingInterface::kDataLoaded: {
+                        Utils::SkeeUtils::Initialize();
+
                         Hook::CharacterHook::Install();
                         auto listener = Events::SceneEventListener::GetSingleton();
                         listener->Register();

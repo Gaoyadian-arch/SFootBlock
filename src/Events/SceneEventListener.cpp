@@ -2,6 +2,7 @@
 #include "Hook.h"
 #include "Utils/ActorUtils.h"
 #include "Utils/BoneUtils.h"
+#include "Utils/SkeeUtils.h"
 
 #include <charconv>
 #include <cstdint>
@@ -35,24 +36,37 @@ namespace {
         return result.ec == std::errc() && result.ptr == text.data() + text.size() && out >= 0;
     }
 
+    bool ParseFormID(std::string_view token, RE::FormID& out) {
+        if (token.size() > 2 && token[1] == ':') {
+            token.remove_prefix(2);
+        }
+        if (token.empty()) {
+            return false;
+        }
+
+        // Papyrus GetFormID() returns a signed int, so FormIDs >= 0x80000000 arrive negative.
+        std::int64_t value = 0;
+        const auto parseResult = std::from_chars(token.data(), token.data() + token.size(), value, 10);
+        if (parseResult.ec != std::errc() || parseResult.ptr != token.data() + token.size() || value < INT32_MIN ||
+            value > static_cast<std::int64_t>(UINT32_MAX)) {
+            return false;
+        }
+        out = static_cast<RE::FormID>(value);
+        return true;
+    }
+
     std::vector<RE::FormID> ParseActorIDs(std::string_view actorsView) {
         std::vector<RE::FormID> result;
         size_t start = 0;
 
         while (start < actorsView.size()) {
             const size_t comma = actorsView.find(',', start);
-            std::string_view token =
+            const std::string_view token =
                 actorsView.substr(start, comma == std::string_view::npos ? std::string_view::npos : comma - start);
 
-            // Remove "N:" / "P:"
-            if (token.size() > 2 && token[1] == ':') {
-                token.remove_prefix(2);
-            }
-
+            RE::FormID formID = 0;
             if (!token.empty()) {
-                RE::FormID formID = 0;
-                const auto parseResult = std::from_chars(token.data(), token.data() + token.size(), formID, 10);
-                if (parseResult.ec == std::errc() && parseResult.ptr == token.data() + token.size()) {
+                if (ParseFormID(token, formID)) {
                     result.push_back(formID);
                 } else {
                     logger::error("[SFootRestrictor] Failed to parse actor id: {}", token);
@@ -67,6 +81,7 @@ namespace {
 
         return result;
     }
+
 }  // namespace
 
 namespace Events {
@@ -151,7 +166,7 @@ namespace Events {
         }
 
         std::unordered_set<RE::FormID> actors;
-        for (RE::FormID formID : formIDs) {
+        for (const RE::FormID formID : formIDs) {
             if (actors.contains(formID)) {
                 continue;
             }
@@ -162,8 +177,9 @@ namespace Events {
                 continue;
             }
 
+            const float heelHeight = Utils::SkeeUtils::GetHeelHeight(actor);
             const bool wasActive = actorCheck->IsSceneActor(formID);
-            if (!actorCheck->RegisterSceneActor(actor)) {
+            if (!actorCheck->RegisterSceneActor(actor, heelHeight)) {
                 logger::info("[SFootRestrictor] Skipping actor {} (only female actors are tracked)", actor->GetName());
                 continue;
             }
@@ -175,8 +191,8 @@ namespace Events {
             }
             if (!wasActive) {
                 boneManager->CaptureFootBones(actor);
-                logger::info("[SFootRestrictor] Scene start register actor {} (thread {})", actor->GetName(),
-                             threadID);
+                logger::info("[SFootRestrictor] Scene start register actor {} (thread {}) heelHeight={:.2f}",
+                             actor->GetName(), threadID, heelHeight);
             } else {
                 logger::info("[SFootRestrictor] Actor {} already active in another scene (thread {})", actor->GetName(),
                              threadID);

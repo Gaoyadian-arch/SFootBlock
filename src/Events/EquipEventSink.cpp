@@ -4,6 +4,7 @@
 #include "RE/T/TESObjectARMO.h"
 
 #include "Utils/ActorUtils.h"
+#include "Utils/SkeeUtils.h"
 #include "Hook.h"
 
 using namespace SKSE;
@@ -52,6 +53,23 @@ namespace Events {
         // It is now safe to make a judgment. equip / unequip
         // -------------------------------------
         acu->SetHeelsForActor(actor, ev->equipped);
+        const RE::FormID formID = actor->GetFormID();
+        auto* taskInterface = SKSE::GetTaskInterface();
+        if (taskInterface) {
+            taskInterface->AddTask([formID]() {
+                auto* taskActor = RE::TESForm::LookupByID<RE::Actor>(formID);
+                auto* actorCheck = Utils::ActorUtils::ActorCheckUtils::GetSingleton();
+                if (!taskActor || !actorCheck->IsSceneActor(formID)) {
+                    return;
+                }
+                const float heelHeight = Utils::SkeeUtils::GetHeelHeight(taskActor);
+                actorCheck->SetHeelHeightForActor(taskActor, heelHeight);
+                logger::info("[SFootRestrictor] Updated heel height for {} (formID {}): {:.2f}",
+                             taskActor->GetName(), formID, heelHeight);
+            });
+        } else {
+            acu->SetHeelHeightForActor(actor, Utils::SkeeUtils::GetHeelHeight(actor));
+        }
         logger::info("Actor {} {} heels", actor->GetName(), ev->equipped ? "equipped" : "unequipped");
 
         return RE::BSEventNotifyControl::kContinue;

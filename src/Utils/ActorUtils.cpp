@@ -50,7 +50,7 @@ namespace Utils::ActorUtils {
         return armor->HasPartOf(RE::BIPED_MODEL::BipedObjectSlot::kFeet);
     }
 
-    bool ActorCheckUtils::RegisterSceneActor(RE::Actor* actor) {
+    bool ActorCheckUtils::RegisterSceneActor(RE::Actor* actor, float heelHeight) {
         if (!actor) {
             return false;
         }
@@ -67,6 +67,7 @@ namespace Utils::ActorUtils {
         auto& data = _actorFrozenMap[formID];
         ++data.activeThreads;
         data.hasHeels = hasHeels;
+        data.heelHeight = heelHeight;
         return true;
     }
 
@@ -88,6 +89,26 @@ namespace Utils::ActorUtils {
         if (it != _actorFrozenMap.end()) {
             it->second.hasHeels = equipped;
         }
+    }
+
+    void ActorCheckUtils::SetHeelHeightForActor(RE::Actor* actor, float heelHeight) {
+        if (!actor) {
+            return;
+        }
+
+        const RE::FormID formID = actor->GetFormID();
+
+        std::unique_lock lk(_actor_mutex);
+        auto it = _actorFrozenMap.find(formID);
+        if (it != _actorFrozenMap.end()) {
+            it->second.heelHeight = heelHeight;
+        }
+    }
+
+    float ActorCheckUtils::GetHeelHeight(RE::FormID formID) const {
+        std::shared_lock lk(_actor_mutex);
+        auto it = _actorFrozenMap.find(formID);
+        return it != _actorFrozenMap.end() ? it->second.heelHeight : 0.0f;
     }
 
     bool ActorCheckUtils::ShouldFreeze(RE::FormID id) {

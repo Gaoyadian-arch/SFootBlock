@@ -32,7 +32,8 @@ namespace Utils::BoneUtils {
         }
 
         void ApplyBoneTransform(RE::NiAVObject* bone, const BoneTransform& transform) {
-            if (transform.pitchOnly && ApplyFootPitch(bone->local.rotate, transform.pitch)) {
+            // Debug-only: force foot pitch to 0 instead of freezing the captured value.
+            if (transform.pitchOnly && ApplyFootPitch(bone->local.rotate, 0.0f)) {
                 return;
             }
             bone->local.rotate = transform.rotation;

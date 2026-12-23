@@ -52,6 +52,7 @@ set(sources
 
     src/Utils/BoneUtils.cpp
     src/Utils/ActorUtils.cpp
+    src/Utils/SkeeUtils.cpp
 
     src/Events/SceneEventListener.cpp
     src/Events/EquipEventSink.cpp

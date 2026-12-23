@@ -13,6 +13,7 @@
 namespace Utils::ActorUtils {
     struct ActorData {
         bool hasHeels{false};
+        float heelHeight{0.0f};
         std::uint32_t activeThreads{0};
     };
 
@@ -26,10 +27,12 @@ namespace Utils::ActorUtils {
         bool IsEquippedHeels(RE::Actor* actor);
         bool IsSceneActor(RE::FormID formID) const;
         bool IsHeels(RE::FormID formid);
+        float GetHeelHeight(RE::FormID formID) const;
         bool ShouldFreeze(RE::FormID id);
         void SetHeelsForActor(RE::Actor* actor, bool equipped);
+        void SetHeelHeightForActor(RE::Actor* actor, float heelHeight);
         std::uint32_t UnregisterSceneActor(RE::FormID formID);
-        bool RegisterSceneActor(RE::Actor* actor);
+        bool RegisterSceneActor(RE::Actor* actor, float heelHeight);
         void Clear();
 
         RE::Actor* GetActorFromNode(RE::NiAVObject* a_node);
