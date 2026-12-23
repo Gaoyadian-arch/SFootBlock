@@ -44,6 +44,7 @@ The old `OFootBlock` (for OStim) and `SFootRestrictor` (for SexLab) can coexist.
 ## Usage and Behavior
 
 - Foot correction is enabled by default. Press **Left Shift + F6** together (hold one key, then press the other; either order works) to toggle the global switch. The current key codes are `42` (Left Shift) and `64` (F6) in `input.SetToggleKeys(42, 64)` in `src/Main.cpp` (Skyrim input event IDs / DIK scan codes; rebuild after changing them).
+- Only female actors are handled by design; `ActorCheckUtils::RegisterSceneActor` ignores non-female actors.
 - When a scene starts, the Papyrus script sends the `sfr_scene_start` ModEvent to C++ with this payload:
 
   ```text
@@ -117,7 +118,6 @@ The plugin installs its vtable hooks and registers the scene event, equipment ev
 
 ## Known Limitations
 
-- Only female actors are handled (`ActorCheckUtils::RegisterSceneActor` filters out non-female actors).
 - "High heels" is detected by checking for armor in the Feet biped slot. The heel height is read from RaceMenu/SKEE's `NiTransform` override (`"NPC"` / `"internal"`); without RaceMenu/SKEE or height data, the height is treated as 0.
 - The global toggle is not an MCM setting, and the default key chord is hardcoded in `src/Main.cpp`.
 - The vtable offsets (`0x7D`, `0xAD`, `0x2C`) depend on the current CommonLibSSE-NG and runtime definitions; re-check them before upgrading CommonLib or changing the game runtime.
