@@ -76,8 +76,8 @@ The old `OFootBlock` (for OStim) and `SFootRestrictor` (for SexLab) can coexist.
 `extern/CommonLibVR` is managed as a git submodule (CommonLibSSE-NG, `ng` branch). Clone recursively to fetch it:
 
 ```powershell
-git clone --recurse-submodules https://github.com/Gaoyadian-arch/SFootBlock.git
-cd SFootBlock
+git clone --recurse-submodules https://github.com/Gaoyadian-arch/SFootRestrictor.git
+cd SFootRestrictor
 
 # If the repository was already cloned without submodules:
 git submodule update --init --recursive
