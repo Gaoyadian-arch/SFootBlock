@@ -128,4 +128,4 @@ The plugin installs its vtable hooks and registers the scene event, equipment ev
 - SexLab Framework / SexLab P+ and its script API.
 - CommonLibSSE-NG (`extern/CommonLibVR`).
 - ConsoleUtilSSE NG.
-- SFootRestrictor's own code is licensed under the PolyForm Noncommercial License 1.0.0 (see `LICENSE`). Third-party components, including CommonLibSSE-NG under `extern/CommonLibVR`, remain under their own licenses.
+- SFootRestrictor's own code is licensed under the GNU General Public License v3.0 or later (GPL-3.0-or-later; see `LICENSE`). Third-party components, including CommonLibSSE-NG under `extern/CommonLibVR`, remain under their own licenses.
