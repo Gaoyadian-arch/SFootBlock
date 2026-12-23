@@ -6,6 +6,7 @@
 
 #include <charconv>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -186,8 +187,11 @@ namespace Events {
 
             actors.insert(formID);
             if (actor->IsPlayerRef()) {
-                RE::ConsoleLog::GetSingleton()->Print("SFootRestrictor: player added to actor track (thread %d)",
-                                                     threadID);
+                const float minPitchDegrees =
+                    Utils::BoneUtils::ComputeMinimumFootPitch(heelHeight) * 180.0f / std::numbers::pi_v<float>;
+                RE::ConsoleLog::GetSingleton()->Print(
+                    "SFootRestrictor: player added to actor track (thread %d), heelHeight=%.2f, minPitch=%.2f deg",
+                    threadID, heelHeight, minPitchDegrees);
             }
             if (!wasActive) {
                 boneManager->CaptureFootBones(actor);

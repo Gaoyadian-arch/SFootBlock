@@ -1,10 +1,10 @@
 # SFootRestrictor
 
-An SKSE64 plugin for Skyrim Special Edition. During SexLab scenes, it detects female actors wearing foot-slot armor, captures the feet's local pitch (Euler X), and keeps restoring that pitch while the scene is running; toe bones keep the original full-rotation capture/restore behavior.
+An SKSE64 plugin for Skyrim Special Edition. During SexLab scenes, it detects female actors wearing foot-slot armor and clamps the feet's local pitch (Euler X) to a minimum derived from heel height; pitch above that minimum follows the animation, while toe bones keep the original full-rotation capture/restore behavior.
 
 The project was originally named **OFootBlock** and written for OStim. It has been migrated to SexLab; the plugin name, ESP, Papyrus script, and DLL are now consistently named `SFootRestrictor`.
 
-> 这是一个用于 Skyrim Special Edition 的 SKSE64 插件。在 SexLab 场景进行期间，它会检测脚部装备槽中穿着护甲的女性角色，捕获脚部骨骼的局部 pitch（欧拉 X 分量），并在场景运行期间持续恢复该 pitch；脚趾骨骼仍保持原来的完整旋转捕获/恢复逻辑。
+> 这是一个用于 Skyrim Special Edition 的 SKSE64 插件。在 SexLab 场景进行期间，它会检测脚部装备槽中穿着护甲的女性角色，并根据鞋跟高度为脚部骨骼的局部 pitch（欧拉 X 分量）设定下限；高于下限的 pitch 跟随动画，脚趾骨骼仍保持原来的完整旋转捕获/恢复逻辑。
 >
 > 本项目最初名为 **OFootBlock**，为 OStim 编写，现已迁移到 SexLab；插件名称、ESP、Papyrus 脚本和 DLL 现已统一命名为 `SFootRestrictor`。
 
@@ -15,6 +15,7 @@ The project was originally named **OFootBlock** and written for OStim. It has be
 - Address Library for SKSE Plugins.
 - SexLab Framework / SexLab P+ (developed and tested with SexLab P+ V2.17.1 NG; relies on `SexLabUtil` and the `HookAnimationStart` / `HookAnimationEnd` events).
 - ConsoleUtilSSE NG (the Papyrus script uses `ConsoleUtil.PrintMessage` for the initialization message).
+- RaceMenu / SKEE and a heel-height provider such as Heels Fix (optional; supplies the `"NPC"`/`"internal"` height offset. Without them the height is treated as 0).
 
 ## Compatibility
 
@@ -51,7 +52,7 @@ The old `OFootBlock` (for OStim) and `SFootRestrictor` (for SexLab) can coexist.
   Thread=<threadID>
   ```
 
-- Only registered scene actors wearing foot-slot armor have their foot pitch frozen (toe bones keep full-rotation freezing); freezing is released when the last associated thread ends.
+- Only registered scene actors wearing foot-slot armor have their foot pitch clamped to a height-derived minimum (toe bones keep full-rotation freezing); pitch above the minimum follows the animation. The minimum is `asin(heelHeight / 20.0) + 10°` (foot length is fixed at `20.0`). Freezing is released when the last associated thread ends.
 - If an actor equips or unequips foot-slot gear during a scene, the `TESEquipEvent` listener updates its state.
 - The toggle is a global runtime switch, not an MCM setting.
 
@@ -105,7 +106,7 @@ SceneEventListener (C++)
 ActorCheckUtils + BoneTransformManager / BoneCache
         |
         v
-Hook: preserve foot-bone local pitch (toe rotations restored in full)
+Hook: clamp foot-bone local pitch to a height-derived minimum (toe rotations restored in full)
 ```
 
 The plugin installs its vtable hooks and registers the scene event, equipment event, input event, and cell/menu listeners when `kDataLoaded` is received. Captured foot-bone transforms are stored per actor FormID; the corresponding data is removed when a scene ends or the cache is cleared.
@@ -113,7 +114,7 @@ The plugin installs its vtable hooks and registers the scene event, equipment ev
 ## Known Limitations
 
 - Only female actors are handled (`ActorCheckUtils::RegisterSceneActor` filters out non-female actors).
-- "High heels" is currently detected by checking for armor in the Feet biped slot; actual heel height or offset data is not parsed.
+- "High heels" is detected by checking for armor in the Feet biped slot. The heel height is read from RaceMenu/SKEE's `NiTransform` override (`"NPC"` / `"internal"`); without RaceMenu/SKEE or height data, the height is treated as 0.
 - The global toggle is not an MCM setting, and the default key chord is hardcoded in `src/Main.cpp`.
 - The vtable offsets (`0x7D`, `0xAD`, `0x2C`) depend on the current CommonLibSSE-NG and runtime definitions; re-check them before upgrading CommonLib or changing the game runtime.
 

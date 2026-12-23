@@ -1,9 +1,12 @@
 #include "EquipEventSink.h"
+#include <numbers>
+
 #include "RE/A/Actor.h"
 #include "RE/T/TESDataHandler.h"
 #include "RE/T/TESObjectARMO.h"
 
 #include "Utils/ActorUtils.h"
+#include "Utils/BoneUtils.h"
 #include "Utils/SkeeUtils.h"
 #include "Hook.h"
 
@@ -12,6 +15,22 @@ using namespace SKSE::log;
 
 namespace Events {
     
+    namespace {
+        void LogHeelHeight(RE::Actor* actor, float heelHeight, bool equipped) {
+            const float minPitchDegrees =
+                Utils::BoneUtils::ComputeMinimumFootPitch(heelHeight) * 180.0f / std::numbers::pi_v<float>;
+
+            logger::info("[SFootRestrictor] {} heels for {} (formID {}): heelHeight={:.2f}, minPitch={:.2f} deg",
+                         equipped ? "Equipped" : "Unequipped", actor->GetName(), actor->GetFormID(), heelHeight,
+                         minPitchDegrees);
+
+            if (auto* console = RE::ConsoleLog::GetSingleton()) {
+                console->Print("SFootRestrictor: %s %s heels, heelHeight=%.2f, minPitch=%.2f deg", actor->GetName(),
+                               equipped ? "equipped" : "unequipped", heelHeight, minPitchDegrees);
+            }
+        }
+    }  // namespace
+
     EquipListener* EquipListener::GetSingleton() {
         static EquipListener singleton;
         return std::addressof(singleton);
@@ -52,11 +71,12 @@ namespace Events {
         // -------------------------------------
         // It is now safe to make a judgment. equip / unequip
         // -------------------------------------
-        acu->SetHeelsForActor(actor, ev->equipped);
+        const bool equipped = ev->equipped;
+        acu->SetHeelsForActor(actor, equipped);
         const RE::FormID formID = actor->GetFormID();
         auto* taskInterface = SKSE::GetTaskInterface();
         if (taskInterface) {
-            taskInterface->AddTask([formID]() {
+            taskInterface->AddTask([formID, equipped]() {
                 auto* taskActor = RE::TESForm::LookupByID<RE::Actor>(formID);
                 auto* actorCheck = Utils::ActorUtils::ActorCheckUtils::GetSingleton();
                 if (!taskActor || !actorCheck->IsSceneActor(formID)) {
@@ -64,11 +84,12 @@ namespace Events {
                 }
                 const float heelHeight = Utils::SkeeUtils::GetHeelHeight(taskActor);
                 actorCheck->SetHeelHeightForActor(taskActor, heelHeight);
-                logger::info("[SFootRestrictor] Updated heel height for {} (formID {}): {:.2f}",
-                             taskActor->GetName(), formID, heelHeight);
+                LogHeelHeight(taskActor, heelHeight, equipped);
             });
         } else {
-            acu->SetHeelHeightForActor(actor, Utils::SkeeUtils::GetHeelHeight(actor));
+            const float heelHeight = Utils::SkeeUtils::GetHeelHeight(actor);
+            acu->SetHeelHeightForActor(actor, heelHeight);
+            LogHeelHeight(actor, heelHeight, equipped);
         }
         logger::info("Actor {} {} heels", actor->GetName(), ev->equipped ? "equipped" : "unequipped");
 

@@ -12,6 +12,8 @@
 #include "RE/N/NiNode.h"
 
 namespace Utils::BoneUtils {
+    float ComputeMinimumFootPitch(float heelHeight);
+
     struct BoneTransform {
         RE::NiPoint3 position{};
         RE::NiMatrix3 rotation{};

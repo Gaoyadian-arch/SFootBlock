@@ -1,6 +1,11 @@
 #include "Utils/BoneUtils.h"
 
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
 #include "RE/N/NiTransform.h"
+#include "Utils/ActorUtils.h"
 
 using namespace SKSE;
 using namespace SKSE::log;
@@ -31,14 +36,30 @@ namespace Utils::BoneUtils {
             return true;
         }
 
-        void ApplyBoneTransform(RE::NiAVObject* bone, const BoneTransform& transform) {
-            // Debug-only: force foot pitch to 0 instead of freezing the captured value.
-            if (transform.pitchOnly && ApplyFootPitch(bone->local.rotate, 0.0f)) {
-                return;
+        void ApplyBoneTransform(RE::NiAVObject* bone, const BoneTransform& transform, RE::FormID a_owner) {
+            if (transform.pitchOnly) {
+                float currentPitch = 0.0f;
+                if (GetFootPitch(bone->local.rotate, currentPitch)) {
+                    const float minPitch = ComputeMinimumFootPitch(
+                        Utils::ActorUtils::ActorCheckUtils::GetSingleton()->GetHeelHeight(a_owner));
+                    if (currentPitch < minPitch) {
+                        ApplyFootPitch(bone->local.rotate, minPitch);
+                    }
+                    return;
+                }
             }
             bone->local.rotate = transform.rotation;
         }
     }  // namespace
+
+    float ComputeMinimumFootPitch(float heelHeight) {
+        constexpr float kFootLength = 20.0f;
+        constexpr float kPitchOffsetDegrees = 10.0f;
+
+        const float safeHeight = std::isfinite(heelHeight) ? heelHeight : 0.0f;
+        const float ratio = std::clamp(safeHeight / kFootLength, 0.0f, 1.0f);
+        return std::asin(ratio) + kPitchOffsetDegrees * (std::numbers::pi_v<float> / 180.0f);
+    }
 
     bool BoneTransformManager::CaptureFootBones(RE::Actor* actor) {
         if (!actor) {
@@ -118,7 +139,7 @@ namespace Utils::BoneUtils {
         for (const auto& [boneName, transform] : it->second) {
             auto* bone = root->GetObjectByName(boneName);
             if (bone) {
-                ApplyBoneTransform(bone, transform);
+                ApplyBoneTransform(bone, transform, formID);
             }
         }
     }
@@ -197,7 +218,11 @@ namespace Utils::BoneUtils {
             return false;
         }
 
-        ApplyBoneTransform(a_node, it->second.transform);
+        if (!Utils::ActorUtils::ActorCheckUtils::GetSingleton()->ShouldFreeze(it->second.owner)) {
+            return false;
+        }
+
+        ApplyBoneTransform(a_node, it->second.transform, it->second.owner);
         return true;
     }
 
